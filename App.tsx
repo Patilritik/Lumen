@@ -63,7 +63,27 @@ const colors = [
     color: '#7CB9FF',
     glow: 'rgba(124, 185, 255, 0.2)',
   },
+  {
+    name: 'Red',
+    temperature: 'Signal',
+    color: '#FF453A',
+    glow: 'rgba(255, 69, 58, 0.2)',
+  },
+  {
+    name: 'Green',
+    temperature: 'Signal',
+    color: '#30D158',
+    glow: 'rgba(48, 209, 88, 0.2)',
+  },
+  {
+    name: 'Yellow',
+    temperature: 'Signal',
+    color: '#FFD60A',
+    glow: 'rgba(255, 214, 10, 0.2)',
+  },
 ];
+
+const FLASH_BLINK_INTERVAL_MS = 1000;
 
 function App() {
   return (
@@ -83,6 +103,9 @@ function LampScreen() {
   );
   const [selectedColor, setSelectedColor] = useState(0);
   const [isOn, setIsOn] = useState(false);
+  const [isBlinking, setIsBlinking] = useState(false);
+  const isBlinkingRef = useRef(isBlinking);
+  isBlinkingRef.current = isBlinking;
   const [screenLightOn, setScreenLightOn] = useState(false);
   const [sliderWidth, setSliderWidth] = useState(0);
   const sliderTouchStart = useRef<{ x: number; y: number } | null>(null);
@@ -192,6 +215,8 @@ function LampScreen() {
       nextAppState => {
         if (nextAppState === 'active') {
           refreshSystemBrightness();
+        } else if (isBlinkingRef.current) {
+          setIsBlinking(false);
         }
       },
     );
@@ -214,6 +239,51 @@ function LampScreen() {
       }
     };
   }, [refreshSystemBrightness]);
+
+  useEffect(() => {
+    if (!isBlinking || Platform.OS !== 'android' || !rearTorch) {
+      return;
+    }
+
+    let active = true;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    const blink = async () => {
+      const nextEnabled = !isTorchOnRef.current;
+      try {
+        await rearTorch.setTorch(
+          nextEnabled,
+          lastNonZeroTorchBrightness.current / 100,
+        );
+        if (!active) {
+          if (nextEnabled) {
+            await rearTorch.setTorch(false, 0);
+          }
+          return;
+        }
+
+        syncTorchState(nextEnabled);
+        timeout = setTimeout(blink, FLASH_BLINK_INTERVAL_MS);
+      } catch (error) {
+        if (active) {
+          setIsBlinking(false);
+          Alert.alert('Could not blink rear flash', getErrorMessage(error));
+        }
+      }
+    };
+
+    blink();
+    return () => {
+      active = false;
+      if (timeout) {
+        clearTimeout(timeout);
+      }
+      if (isTorchOnRef.current) {
+        rearTorch.setTorch(false, 0).catch(error => {
+          Alert.alert('Could not turn off rear flash', getErrorMessage(error));
+        });
+      }
+    };
+  }, [isBlinking]);
 
   const updateScreenBrightness = (value: number) => {
     if (Platform.OS === 'android' && !canChangeSystemBrightness) {
@@ -285,6 +355,11 @@ function LampScreen() {
   };
 
   const toggleTorch = async () => {
+    if (isBlinking) {
+      setIsBlinking(false);
+      return;
+    }
+
     if (Platform.OS !== 'android' || !rearTorch) {
       Alert.alert(
         'Rear flash unavailable',
@@ -324,6 +399,37 @@ function LampScreen() {
       isTorchOnRef.current = nextIsOn;
     } catch (error) {
       Alert.alert('Could not control rear flash', getErrorMessage(error));
+    }
+  };
+
+  const toggleTorchBlinking = async () => {
+    if (isBlinking) {
+      setIsBlinking(false);
+      return;
+    }
+
+    if (Platform.OS !== 'android' || !rearTorch) {
+      Alert.alert(
+        'Rear flash unavailable',
+        'Blinking rear flash is currently supported on Android.',
+      );
+      return;
+    }
+
+    try {
+      const permission = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.CAMERA,
+      );
+      if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+        Alert.alert(
+          'Camera permission needed',
+          'Allow camera access to blink the rear flash.',
+        );
+        return;
+      }
+      setIsBlinking(true);
+    } catch (error) {
+      Alert.alert('Could not start rear flash', getErrorMessage(error));
     }
   };
 
@@ -440,7 +546,8 @@ function LampScreen() {
           <View
             style={[
               styles.ambientGlow,
-              { backgroundColor: activeColor.glow, opacity: brightnessOpacity },
+              styles.previewGlow,
+              { opacity: brightnessOpacity },
             ]}
           />
           <View style={styles.previewTopline}>
@@ -463,8 +570,8 @@ function LampScreen() {
             <View
               style={[
                 styles.lightHalo,
+                styles.previewGlow,
                 {
-                  backgroundColor: activeColor.glow,
                   opacity: isOn ? brightnessOpacity + 0.1 : 0.04,
                 },
               ]}
@@ -473,8 +580,8 @@ function LampScreen() {
               style={[
                 styles.bulb,
                 {
-                  backgroundColor: isOn ? activeColor.color : '#30343E',
-                  shadowColor: activeColor.color,
+                  backgroundColor: isOn ? '#FFF0D5' : '#30343E',
+                  shadowColor: '#FFF0D5',
                   shadowOpacity: isOn ? torchBrightness / 150 : 0,
                 },
               ]}
@@ -485,8 +592,8 @@ function LampScreen() {
             <View
               style={[
                 styles.lightBeam,
+                styles.previewGlow,
                 {
-                  backgroundColor: activeColor.glow,
                   opacity: isOn ? brightnessOpacity : 0.02,
                 },
               ]}
@@ -521,9 +628,9 @@ function LampScreen() {
           <View
             style={[
               styles.sliderTouchArea,
-              !isOn && styles.disabledSlider,
+              (!isOn || isBlinking) && styles.disabledSlider,
             ]}
-            pointerEvents={isOn ? 'auto' : 'none'}
+            pointerEvents={isOn && !isBlinking ? 'auto' : 'none'}
             onLayout={handleSliderLayout}
             onTouchStart={event => {
               sliderTouchStart.current = {
@@ -560,7 +667,7 @@ function LampScreen() {
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel="Rear torch brightness"
-            accessibilityState={{ disabled: !isOn }}
+            accessibilityState={{ disabled: !isOn || isBlinking }}
             accessibilityValue={{ min: 0, max: 100, now: torchBrightness }}
             accessibilityActions={[
               { name: 'increment' },
@@ -719,9 +826,9 @@ function LampScreen() {
 
           <View style={styles.sectionHeading}>
             <View>
-              <Text style={styles.sectionTitle}>Light color</Text>
+              <Text style={styles.sectionTitle}>Screen light color</Text>
               <Text style={styles.sectionHint}>
-                Screen light uses this color; rear flash stays white
+                Screen shows color; rear flash stays white
               </Text>
             </View>
             <Text style={styles.temperature}>{activeColor.temperature}</Text>
@@ -769,8 +876,8 @@ function LampScreen() {
             onPress={toggleTorch}
             style={[styles.powerButton, isOn && styles.powerButtonOn]}
             accessibilityRole="switch"
-            accessibilityLabel="Lamp power"
-            accessibilityState={{ checked: isOn }}
+            accessibilityLabel={isBlinking ? 'Stop blinking torch' : 'Lamp power'}
+            accessibilityState={{ checked: isBlinking || isOn }}
           >
             <View
               style={[styles.powerIconWrap, isOn && styles.powerIconWrapOn]}
@@ -781,15 +888,43 @@ function LampScreen() {
             </View>
             <View style={styles.powerCopy}>
               <Text style={styles.powerTitle}>
-                {isOn ? 'Rear torch is on' : 'Rear torch is off'}
+                {isBlinking
+                  ? 'Rear torch is blinking'
+                  : isOn
+                    ? 'Rear torch is on'
+                    : 'Rear torch is off'}
               </Text>
               <Text style={styles.powerHint}>
-                {isOn ? 'Tap to turn off' : 'Tap to turn on'}
+                {isBlinking
+                  ? 'Tap to stop blinking'
+                  : isOn
+                    ? 'Tap to turn off'
+                    : 'Tap to turn on'}
               </Text>
             </View>
-            <View style={[styles.toggle, isOn && styles.toggleOn]}>
-              <View style={[styles.toggleKnob, isOn && styles.toggleKnobOn]} />
+            <View style={[styles.toggle, (isOn || isBlinking) && styles.toggleOn]}>
+              <View
+                style={[
+                  styles.toggleKnob,
+                  (isOn || isBlinking) && styles.toggleKnobOn,
+                ]}
+              />
             </View>
+          </Pressable>
+
+          <Pressable
+            onPress={toggleTorchBlinking}
+            style={[styles.blinkButton, isBlinking && styles.blinkButtonOn]}
+            accessibilityRole="switch"
+            accessibilityLabel="Blink rear white flash"
+            accessibilityState={{ checked: isBlinking }}
+          >
+            <Text style={styles.blinkButtonTitle}>
+              {isBlinking ? 'Stop blinking' : 'Blink white flash'}
+            </Text>
+            <Text style={styles.blinkButtonHint}>
+              Slow blink · stops when app leaves foreground
+            </Text>
           </Pressable>
 
           <Pressable
@@ -807,7 +942,9 @@ function LampScreen() {
           </Pressable>
         </View>
 
-        <Text style={styles.footerNote}>A softer glow. A slower evening.</Text>
+        <Text style={styles.footerNote}>
+          Use only when safely parked. Screen colors are not traffic signals.
+        </Text>
       </ScrollView>
 
       <Modal
@@ -940,6 +1077,9 @@ const styles = StyleSheet.create({
     borderRadius: 150,
     top: 26,
     alignSelf: 'center',
+  },
+  previewGlow: {
+    backgroundColor: 'rgba(255, 240, 213, 0.2)',
   },
   previewTopline: {
     flexDirection: 'row',
@@ -1163,13 +1303,16 @@ const styles = StyleSheet.create({
   },
   colorOptions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
     marginTop: 17,
     marginBottom: 20,
   },
   colorOption: {
     alignItems: 'center',
     minWidth: 48,
+    marginRight: 18,
+    marginBottom: 10,
   },
   colorSwatchRing: {
     width: 38,
@@ -1211,6 +1354,30 @@ const styles = StyleSheet.create({
   powerButtonOn: {
     backgroundColor: '#211F1D',
     borderColor: '#39322B',
+  },
+  blinkButton: {
+    minHeight: 54,
+    borderRadius: 15,
+    backgroundColor: '#191B22',
+    borderWidth: 1,
+    borderColor: '#2A2D35',
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  blinkButtonOn: {
+    borderColor: '#A87B53',
+    backgroundColor: '#211F1D',
+  },
+  blinkButtonTitle: {
+    color: '#E9E5E1',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  blinkButtonHint: {
+    color: '#858791',
+    fontSize: 10,
+    marginTop: 4,
   },
   powerIconWrap: {
     width: 36,
