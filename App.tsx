@@ -28,6 +28,17 @@ type RearTorchModule = {
   getSystemScreenBrightness: () => Promise<number>;
   setSystemScreenBrightness: (brightness: number) => Promise<void>;
   openSystemBrightnessSettings: () => Promise<void>;
+  hasScreenOverlayPermission: () => Promise<boolean>;
+  openScreenOverlayPermissionSettings: () => Promise<void>;
+  showScreenLightOverlay: (
+    color: string,
+    transparency: number,
+  ) => Promise<void>;
+  updateScreenLightOverlay: (
+    color: string,
+    transparency: number,
+  ) => Promise<void>;
+  hideScreenLightOverlay: () => Promise<void>;
 };
 
 const rearTorch = NativeModules.RearTorch as RearTorchModule | undefined;
@@ -81,9 +92,17 @@ const colors = [
     color: '#FFD60A',
     glow: 'rgba(255, 214, 10, 0.2)',
   },
+  {
+    name: 'Black',
+    temperature: 'Dark',
+    color: '#000000',
+    glow: 'rgba(0, 0, 0, 0.2)',
+  },
 ];
 
 const FLASH_BLINK_INTERVAL_MS = 1000;
+const MIN_SCREEN_TRANSPARENCY = 0;
+const MAX_SCREEN_TRANSPARENCY = 100;
 
 function App() {
   return (
@@ -107,6 +126,7 @@ function LampScreen() {
   const isBlinkingRef = useRef(isBlinking);
   isBlinkingRef.current = isBlinking;
   const [screenLightOn, setScreenLightOn] = useState(false);
+  const [screenTransparency, setScreenTransparency] = useState(70);
   const [sliderWidth, setSliderWidth] = useState(0);
   const sliderTouchStart = useRef<{ x: number; y: number } | null>(null);
   const isSliderDragging = useRef(false);
@@ -116,6 +136,15 @@ function LampScreen() {
   const screenBrightnessTimer = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  const overlayPermissionPending = useRef(false);
+  const screenLightOptions = useRef({
+    color: colors[selectedColor].color,
+    transparency: screenTransparency,
+  });
+  screenLightOptions.current = {
+    color: colors[selectedColor].color,
+    transparency: screenTransparency,
+  };
   const systemBrightnessEventVersion = useRef(0);
   const isTorchOnRef = useRef(isOn);
   isTorchOnRef.current = isOn;
@@ -196,6 +225,14 @@ function LampScreen() {
         syncSystemBrightness(brightness);
       },
     );
+    const overlayClosedSubscription = DeviceEventEmitter.addListener(
+      'screenLightOverlayClosed',
+      () => setScreenLightOn(false),
+    );
+    const overlayTransparencySubscription = DeviceEventEmitter.addListener(
+      'screenLightOverlayTransparencyChanged',
+      (transparency: number) => setScreenTransparency(transparency),
+    );
     rearTorch.getTorchState().then(
       state => {
         if (active && !receivedTorchEvent) {
@@ -215,6 +252,29 @@ function LampScreen() {
       nextAppState => {
         if (nextAppState === 'active') {
           refreshSystemBrightness();
+          if (overlayPermissionPending.current && rearTorch) {
+            overlayPermissionPending.current = false;
+            rearTorch
+              .hasScreenOverlayPermission()
+              .then(hasPermission => {
+                if (!hasPermission) {
+                  return;
+                }
+                const options = screenLightOptions.current;
+                return rearTorch
+                  .showScreenLightOverlay(
+                    options.color,
+                    options.transparency,
+                  )
+                  .then(() => setScreenLightOn(true));
+              })
+              .catch(error => {
+                Alert.alert(
+                  'Could not start reading light',
+                  getErrorMessage(error),
+                );
+              });
+          }
         } else if (isBlinkingRef.current) {
           setIsBlinking(false);
         }
@@ -225,6 +285,8 @@ function LampScreen() {
       active = false;
       torchStateSubscription.remove();
       brightnessSubscription.remove();
+      overlayClosedSubscription.remove();
+      overlayTransparencySubscription.remove();
       appStateSubscription.remove();
       if (torchBrightnessTimer.current) {
         clearTimeout(torchBrightnessTimer.current);
@@ -239,6 +301,23 @@ function LampScreen() {
       }
     };
   }, [refreshSystemBrightness]);
+
+  useEffect(() => {
+    if (
+      !screenLightOn ||
+      Platform.OS !== 'android' ||
+      !rearTorch
+    ) {
+      return;
+    }
+
+    rearTorch
+      .updateScreenLightOverlay(activeColor.color, screenTransparency)
+      .catch(error => {
+        Alert.alert('Reading light unavailable', getErrorMessage(error));
+        setScreenLightOn(false);
+      });
+  }, [activeColor.color, screenLightOn, screenTransparency]);
 
   useEffect(() => {
     if (!isBlinking || Platform.OS !== 'android' || !rearTorch) {
@@ -305,6 +384,70 @@ function LampScreen() {
         Alert.alert('Screen brightness unavailable', getErrorMessage(error));
       });
     }, 100);
+  };
+
+  const updateScreenTransparency = (value: number) => {
+    const nextTransparency = Math.min(
+      MAX_SCREEN_TRANSPARENCY,
+      Math.max(MIN_SCREEN_TRANSPARENCY, value),
+    );
+    setScreenTransparency(nextTransparency);
+  };
+
+  const toggleScreenLight = async () => {
+    if (screenLightOn) {
+      if (Platform.OS === 'android' && rearTorch) {
+        try {
+          await rearTorch.hideScreenLightOverlay();
+        } catch (error) {
+          Alert.alert('Could not close reading light', getErrorMessage(error));
+          return;
+        }
+      }
+      setScreenLightOn(false);
+      return;
+    }
+
+    if (Platform.OS === 'android' && rearTorch) {
+      try {
+        const hasPermission = await rearTorch.hasScreenOverlayPermission();
+        if (!hasPermission) {
+          Alert.alert(
+            'Allow display over other apps',
+            'To light your book while it is open, allow LUMEN to display a colored overlay over other apps.',
+            [
+              { text: 'Not now', style: 'cancel' },
+              {
+                text: 'Open Settings',
+                onPress: () => {
+                  overlayPermissionPending.current = true;
+                  rearTorch.openScreenOverlayPermissionSettings().catch(error => {
+                    overlayPermissionPending.current = false;
+                    Alert.alert(
+                      'Could not open settings',
+                      getErrorMessage(error),
+                    );
+                  });
+                },
+              },
+            ],
+          );
+          return;
+        }
+
+        await rearTorch.showScreenLightOverlay(
+          activeColor.color,
+          screenTransparency,
+        );
+        setScreenLightOn(true);
+        return;
+      } catch (error) {
+        Alert.alert('Could not start reading light', getErrorMessage(error));
+        return;
+      }
+    }
+
+    setScreenLightOn(true);
   };
 
   const updateTorchBrightness = (value: number) => {
@@ -449,6 +592,18 @@ function LampScreen() {
     }
   };
 
+  const setScreenTransparencyFromPosition = (locationX: number) => {
+    if (sliderWidth > 0) {
+      updateScreenTransparency(
+        Math.round(
+          MIN_SCREEN_TRANSPARENCY +
+            Math.min(1, Math.max(0, locationX / sliderWidth)) *
+              (MAX_SCREEN_TRANSPARENCY - MIN_SCREEN_TRANSPARENCY),
+        ),
+      );
+    }
+  };
+
   const handleSliderLayout = (event: LayoutChangeEvent) => {
     setSliderWidth(event.nativeEvent.layout.width);
   };
@@ -501,13 +656,26 @@ function LampScreen() {
     );
   };
 
+  const handleScreenTransparencyAccessibilityAction = (
+    event: AccessibilityActionEvent,
+  ) => {
+    updateScreenTransparency(
+      screenTransparency +
+        (event.nativeEvent.actionName === 'increment' ? 5 : -5),
+    );
+  };
+
   const brightnessOpacity = isOn ? 0.15 + torchBrightness / 130 : 0.04;
 
   return (
     <>
       <StatusBar
-        barStyle={screenLightOn ? 'dark-content' : 'light-content'}
-        hidden={screenLightOn}
+        barStyle={
+          screenLightOn && Platform.OS !== 'android'
+            ? 'dark-content'
+            : 'light-content'
+        }
+        hidden={screenLightOn && Platform.OS !== 'android'}
       />
       <ScrollView
         style={styles.screen}
@@ -530,7 +698,7 @@ function LampScreen() {
           </View>
           <View style={styles.connectedPill}>
             <View style={styles.connectedDot} />
-            <Text style={styles.connectedText}>CONNECTED TO RITIK</Text>
+            <Text style={styles.connectedText}>CONNECTED TO RITIK PATIL</Text>
           </View>
         </View>
 
@@ -872,6 +1040,96 @@ function LampScreen() {
             })}
           </View>
 
+          <View style={styles.screenBrightnessSection}>
+            <View style={styles.sectionHeading}>
+              <View>
+                <Text style={styles.sectionTitle}>Overlay transparency</Text>
+                <Text style={styles.sectionHint}>
+                  Adjust the tint over your book
+                </Text>
+              </View>
+              <Text style={styles.brightnessValue}>
+                {screenTransparency}
+                <Text style={styles.percent}>%</Text>
+              </Text>
+            </View>
+
+            <View
+              style={styles.sliderTouchArea}
+              onLayout={handleSliderLayout}
+              onTouchStart={event => {
+                sliderTouchStart.current = {
+                  x: event.nativeEvent.pageX,
+                  y: event.nativeEvent.pageY,
+                };
+                isSliderDragging.current = false;
+              }}
+              onMoveShouldSetResponder={event =>
+                shouldClaimSliderDrag(
+                  event.nativeEvent.pageX,
+                  event.nativeEvent.pageY,
+                )
+              }
+              onResponderGrant={event => {
+                isSliderDragging.current = true;
+                setScreenTransparencyFromPosition(event.nativeEvent.locationX);
+              }}
+              onResponderMove={event =>
+                setScreenTransparencyFromPosition(event.nativeEvent.locationX)
+              }
+              onTouchEnd={event =>
+                finishSliderTouch(
+                  event.nativeEvent.pageX,
+                  event.nativeEvent.pageY,
+                  event.nativeEvent.locationX,
+                  setScreenTransparencyFromPosition,
+                )
+              }
+              onResponderTerminate={() => {
+                sliderTouchStart.current = null;
+                isSliderDragging.current = false;
+              }}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel="Reading light overlay transparency"
+              accessibilityValue={{
+                min: MIN_SCREEN_TRANSPARENCY,
+                max: MAX_SCREEN_TRANSPARENCY,
+                now: screenTransparency,
+              }}
+              accessibilityActions={[
+                { name: 'increment' },
+                { name: 'decrement' },
+              ]}
+              onAccessibilityAction={handleScreenTransparencyAccessibilityAction}
+            >
+              <View style={styles.sliderTrack} pointerEvents="none">
+                <View
+                  style={[
+                    styles.sliderFill,
+                    {
+                      width: `${((screenTransparency - MIN_SCREEN_TRANSPARENCY) / (MAX_SCREEN_TRANSPARENCY - MIN_SCREEN_TRANSPARENCY)) * 100}%`,
+                      backgroundColor: activeColor.color,
+                    },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.sliderThumb,
+                    {
+                      left: `${((screenTransparency - MIN_SCREEN_TRANSPARENCY) / (MAX_SCREEN_TRANSPARENCY - MIN_SCREEN_TRANSPARENCY)) * 100}%`,
+                      borderColor: activeColor.color,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+            <View style={styles.sliderLabels}>
+              <Text style={styles.sliderLabel}>MORE TINT</Text>
+              <Text style={styles.sliderLabel}>MORE CLEAR</Text>
+            </View>
+          </View>
+
           <Pressable
             onPress={toggleTorch}
             style={[styles.powerButton, isOn && styles.powerButtonOn]}
@@ -928,16 +1186,22 @@ function LampScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => setScreenLightOn(true)}
+            onPress={toggleScreenLight}
             style={styles.screenLightButton}
             accessibilityRole="button"
-            accessibilityLabel="Turn on full-screen light"
+            accessibilityLabel={
+              screenLightOn
+                ? 'Close reading light overlay'
+                : 'Use screen as a reading light over other apps'
+            }
           >
             <Text style={styles.screenLightButtonTitle}>
-              Use screen as a light
+              {screenLightOn ? 'Close reading light' : 'Use screen as a reading light'}
             </Text>
             <Text style={styles.screenLightButtonHint}>
-              Full-screen {activeColor.name.toLowerCase()} · {screenBrightness}%
+              {Platform.OS === 'android'
+                ? `${activeColor.name} overlay · ${screenTransparency}% transparent`
+                : `${activeColor.name} preview · ${screenTransparency}% transparent`}
             </Text>
           </Pressable>
         </View>
@@ -948,24 +1212,34 @@ function LampScreen() {
       </ScrollView>
 
       <Modal
-        visible={screenLightOn}
+        visible={screenLightOn && Platform.OS !== 'android'}
         animationType="fade"
         onRequestClose={() => setScreenLightOn(false)}
         statusBarTranslucent
       >
-        <Pressable
-          style={[styles.screenLight, { backgroundColor: activeColor.color }]}
-          onPress={() => setScreenLightOn(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Screen light. Tap to return to controls."
+        <View
+          style={[
+            styles.screenLight,
+            {
+              backgroundColor: colorWithTransparency(
+                activeColor.color,
+                screenTransparency,
+              ),
+            },
+          ]}
         >
           <Text style={styles.screenLightLabel}>
-            SCREEN LIGHT · {screenBrightness}%
+            SCREEN LIGHT · {activeColor.name} · {screenTransparency}% transparent
           </Text>
-          <Text style={styles.screenLightClose}>
-            Tap anywhere to return to controls
-          </Text>
-        </Pressable>
+          <Pressable
+            style={styles.screenLightCancel}
+            onPress={() => setScreenLightOn(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel and close screen light"
+          >
+            <Text style={styles.screenLightCancelText}>Cancel</Text>
+          </Pressable>
+        </View>
       </Modal>
     </>
   );
@@ -1471,13 +1745,32 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 2,
   },
-  screenLightClose: {
+  screenLightCancel: {
     position: 'absolute',
-    bottom: 36,
-    color: 'rgba(20, 20, 20, 0.55)',
-    fontSize: 12,
+    top: 24,
+    right: 20,
+    minWidth: 84,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(20, 20, 20, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  screenLightCancelText: {
+    color: 'rgba(20, 20, 20, 0.85)',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
+
+function colorWithTransparency(color: string, transparency: number): string {
+  const normalized = color.replace('#', '');
+  const red = parseInt(normalized.slice(0, 2), 16);
+  const green = parseInt(normalized.slice(2, 4), 16);
+  const blue = parseInt(normalized.slice(4, 6), 16);
+  const opacity = (100 - transparency) / 100;
+  return `rgba(${red}, ${green}, ${blue}, ${opacity})`;
+}
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Please try again.';

@@ -27,7 +27,15 @@ test('offers colored screen lights and a blinking white flash control', async ()
   expect(tree).toContain('Red');
   expect(tree).toContain('Green');
   expect(tree).toContain('Yellow');
+  expect(tree).toContain('Black');
   expect(tree).toContain('Blink white flash');
+  expect(tree).toContain('Overlay transparency');
+  expect(tree).toContain('Use screen as a reading light');
+  expect(
+    renderers[0].root.findByProps({
+      accessibilityLabel: 'Reading light overlay transparency',
+    }).props.accessibilityValue,
+  ).toEqual({ min: 0, max: 100, now: 70 });
 
   await ReactTestRenderer.act(() => {
     renderers[0].unmount();

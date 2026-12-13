@@ -3,6 +3,7 @@ package com.torchapp
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.graphics.Color
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -25,6 +26,14 @@ class RearTorchModule(private val context: ReactApplicationContext) :
     context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
   }
   private val flashCameraId: String? by lazy { findFlashCameraId(cameraManager) }
+  private val screenLightOverlay =
+      ScreenLightOverlay(
+          context,
+          onTransparencyChanged = { transparency ->
+            emitIntEvent("screenLightOverlayTransparencyChanged", transparency)
+          },
+          onClosed = { emitBooleanEvent("screenLightOverlayClosed", true) },
+      )
 
   @Volatile private var torchEnabled = false
   private var torchCallbackRegistered = false
@@ -75,6 +84,7 @@ class RearTorchModule(private val context: ReactApplicationContext) :
   }
 
   override fun invalidate() {
+    context.runOnUiQueueThread { screenLightOverlay.hide() }
     if (torchCallbackRegistered) {
       cameraManager.unregisterTorchCallback(torchCallback)
       torchCallbackRegistered = false
@@ -223,6 +233,102 @@ class RearTorchModule(private val context: ReactApplicationContext) :
     }
   }
 
+  @ReactMethod
+  fun hasScreenOverlayPermission(promise: Promise) {
+    promise.resolve(Settings.canDrawOverlays(context))
+  }
+
+  @ReactMethod
+  fun openScreenOverlayPermissionSettings(promise: Promise) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject(
+          "NO_ACTIVITY",
+          "Overlay permission settings cannot be opened while the app is inactive.",
+      )
+      return
+    }
+
+    try {
+      val intent =
+          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+            data = Uri.parse("package:${context.packageName}")
+          }
+      activity.startActivity(intent)
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject(
+          "SCREEN_OVERLAY_SETTINGS_ERROR",
+          "Could not open display-over-other-apps settings.",
+          error,
+      )
+    }
+  }
+
+  @ReactMethod
+  fun showScreenLightOverlay(color: String, transparency: Double, promise: Promise) {
+    if (!Settings.canDrawOverlays(context)) {
+      promise.reject(
+          "SCREEN_OVERLAY_PERMISSION_REQUIRED",
+          "Allow LUMEN to display a light over other apps.",
+      )
+      return
+    }
+
+    context.runOnUiQueueThread {
+      try {
+        screenLightOverlay.show(
+            Color.parseColor(color),
+            transparency.coerceIn(0.0, 100.0).roundToInt(),
+        )
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("SCREEN_OVERLAY_ERROR", "Could not show the reading light overlay.", error)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun updateScreenLightOverlay(color: String, transparency: Double, promise: Promise) {
+    if (!Settings.canDrawOverlays(context)) {
+      promise.reject(
+          "SCREEN_OVERLAY_PERMISSION_REQUIRED",
+          "Allow LUMEN to display a light over other apps.",
+      )
+      return
+    }
+
+    context.runOnUiQueueThread {
+      try {
+        screenLightOverlay.update(
+            Color.parseColor(color),
+            transparency.coerceIn(0.0, 100.0).roundToInt(),
+        )
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("SCREEN_OVERLAY_ERROR", "Could not update the reading light overlay.", error)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun hideScreenLightOverlay(promise: Promise) {
+    context.runOnUiQueueThread {
+      try {
+        screenLightOverlay.hide()
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("SCREEN_OVERLAY_ERROR", "Could not close the reading light overlay.", error)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun addListener(eventName: String) = Unit
+
+  @ReactMethod
+  fun removeListeners(count: Int) = Unit
+
   private fun emitTorchState(enabled: Boolean) {
     if (!context.hasActiveReactInstance()) return
 
@@ -231,6 +337,20 @@ class RearTorchModule(private val context: ReactApplicationContext) :
     context
         .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
         .emit("rearTorchStateChanged", state)
+  }
+
+  private fun emitIntEvent(eventName: String, value: Int) {
+    if (!context.hasActiveReactInstance()) return
+    context
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(eventName, value)
+  }
+
+  private fun emitBooleanEvent(eventName: String, value: Boolean) {
+    if (!context.hasActiveReactInstance()) return
+    context
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(eventName, value)
   }
 
   private fun emitSystemBrightness() {
