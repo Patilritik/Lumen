@@ -14,7 +14,7 @@ A smart, customizable lighting application that transforms your smartphone into 
 
 <br/>
 
-[![Download APK](https://img.shields.io/badge/Download_APK-First_Light-FFB800?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Patilritik/Lumen/releases/download/v0.9.0-beta/Lumen-v0.9.0-beta.apk)
+[![Download APK](https://img.shields.io/badge/Download_APK-First_Light-FFB800?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Patilritik/Lumen/releases/download/v0.9.0-beta/Lumen.v0.9.0-beta.apk)
 
 **Free Download · Android · Public Beta**
 
