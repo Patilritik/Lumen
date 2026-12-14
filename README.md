@@ -1,113 +1,278 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
-# Getting Started
+<div align="center">
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+# 💡 L U M E N
 
-## Step 1: Start Metro
+### Illuminate your world, your way.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+A smart, customizable lighting application that transforms your smartphone into a flashlight, reading lamp, ambient light, and emergency signaling tool.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+![Version](https://img.shields.io/badge/Version-0.9.0--beta-orange?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![React Native](https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Status](https://img.shields.io/badge/Status-Public_Beta-yellow?style=for-the-badge)
 
-```sh
-# Using npm
+<br/>
+
+[![Download APK](https://img.shields.io/badge/Download_APK-First_Light-FFB800?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Patilritik/Lumen/releases/download/v0.9.0-beta/Lumen-v0.9.0-beta.apk)
+
+**Free Download · Android · Public Beta**
+
+</div>
+
+---
+
+## 📖 About Lumen
+
+Lumen is a smart lighting application designed to give users greater control over their smartphone's lighting capabilities.
+
+Whether you are reading a book at night, studying in a low-light environment, searching for something in the dark, or signaling during an emergency, Lumen brings multiple lighting solutions together in one application.
+
+Unlike a conventional flashlight application, Lumen offers customizable brightness, screen colors, opacity controls, and emergency flashing functionality.
+
+---
+
+## ✨ Key Features
+
+### 🔦 Smart Flashlight
+
+- Instantly turn the rear flashlight on or off.
+- Adjustable flashlight brightness on supported devices.
+- Customize light intensity according to your surroundings.
+- Convenient and intuitive flashlight controls.
+
+### 🌈 Customizable Screen Light
+
+- Transform your smartphone screen into a light source.
+- Choose from different screen colors.
+- Adjust color opacity according to your preferences.
+- Create a personalized ambient lighting experience.
+
+### 📚 Reading & Study Lamp
+
+- Use your smartphone as a portable reading lamp.
+- Customize lighting for nighttime reading and studying.
+- Adjust colors and opacity for visual comfort.
+- Suitable for low-light environments and everyday activities.
+
+### 🚨 Emergency Blink Mode
+
+- Activate a flashing rear flashlight.
+- Use your smartphone as a visual signaling tool.
+- Improve visibility in dark surroundings.
+- Convenient access to emergency lighting functionality.
+
+### 🎨 User Experience
+
+- Clean and intuitive user interface.
+- Easy-to-use lighting controls.
+- Multiple lighting modes in a single application.
+- Designed for everyday convenience.
+
+---
+
+## 📱 Application Modes
+
+| Mode | Description |
+|------|-------------|
+| 🔦 Flashlight | Standard rear flashlight functionality |
+| 🎚️ Brightness Control | Adjustable rear flashlight intensity on supported devices |
+| 🌈 Screen Light | Customizable screen colors and opacity |
+| 📖 Reading Lamp | Personalized lighting for reading and studying |
+| 🚨 Emergency Blink | Flashing flashlight for visual signaling |
+
+---
+
+## 📥 Download & Installation
+
+### Download the Application
+
+[![Download Lumen](https://img.shields.io/badge/Download-Lumen_APK-2EA44F?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Patilritik/Lumen/releases/download/v0.9.0-beta/Lumen-v0.9.0-beta.apk)
+
+### Installation Steps
+
+1. Download the APK using the button above.
+2. Open the downloaded APK file on your Android device.
+3. Allow installation from the download source if prompted.
+4. Complete the installation.
+5. Launch Lumen and grant any required permissions.
+6. Enjoy your personalized lighting experience.
+
+> Flashlight brightness control depends on your device's hardware and Android compatibility.
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Purpose |
+|------------|---------|
+| React Native | Mobile application development |
+| Android SDK | Android platform integration |
+| Gradle | Android build management |
+| Git & GitHub | Version control and application distribution |
+
+---
+
+## 💻 Getting Started for Developers
+
+### Prerequisites
+
+- Node.js
+- npm
+- Git
+- Java Development Kit (JDK)
+- Android Studio
+- Android SDK
+- React Native development environment
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/Patilritik/Lumen.git
+```
+
+### Navigate to the Project
+
+```bash
+cd Lumen
+```
+
+### Install Dependencies
+
+```bash
+npm install
+```
+
+### Start Metro Bundler
+
+```bash
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
+### Run the Android Application
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+Open another terminal:
 
-### Android
-
-```sh
-# Using npm
+```bash
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
+### Generate Release APK
 
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
+For Windows:
 
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+```bash
+cd android
+.\gradlew assembleRelease
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+For macOS or Linux:
 
-```sh
-npx react-native spm update
+```bash
+cd android
+./gradlew assembleRelease
 ```
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+APK output directory:
 
-```sh
-npx react-native spm add --deintegrate
+```text
+android/app/build/outputs/apk/release/
 ```
 
-#### Using CocoaPods instead
+Release signing must be configured to generate a signed, distributable APK.
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
+---
 
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
+## 📦 Release Information
 
-To switch an existing app from Swift Package Manager to CocoaPods, run:
+| Property | Details |
+|----------|---------|
+| Application | Lumen |
+| Version | v0.9.0-beta |
+| Codename | First Light |
+| Release Channel | Public Beta |
+| Platform | Android |
+| Developer | Ritik Patil |
 
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
+[View All Releases](https://github.com/Patilritik/Lumen/releases)
 
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+---
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## 🗺️ Future Roadmap
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+The following features are proposed for future releases:
 
-## Step 3: Modify your app
+- [ ] Custom emergency blinking speed
+- [ ] SOS flashlight mode
+- [ ] Automatic flashlight shut-off timer
+- [ ] Custom lighting presets
+- [ ] Save favorite screen colors
+- [ ] Battery level indicator
+- [ ] Battery-saving lighting mode
+- [ ] Home screen flashlight widget
+- [ ] Quick Settings flashlight integration
+- [ ] Automatic screen light scheduling
+- [ ] Additional device compatibility
+- [ ] Performance and UI improvements
 
-Now that you have successfully run the app, let's make changes!
+---
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## ⚠️ Beta Notice
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+Lumen is currently available as a public beta application.
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+Users may experience unexpected behavior, compatibility issues, or incomplete functionality.
 
-## Congratulations! :tada:
+- Flashlight brightness adjustment depends on hardware support.
+- Extended flashlight usage may increase battery consumption and device temperature.
+- Flashing lights should be used responsibly around individuals sensitive to flashing lights.
+- Emergency blink mode is a visual signaling aid and is not a replacement for emergency services.
 
-You've successfully run and modified your React Native App. :partying_face:
+---
 
-### Now what?
+## 🐛 Bug Reports & Feedback
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+Found a bug or have an idea to improve Lumen?
 
-# Troubleshooting
+Your feedback is always welcome.
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+[![Report Bug](https://img.shields.io/badge/Report-Bug-red?style=for-the-badge&logo=github)](https://github.com/Patilritik/Lumen/issues)
 
-# Learn More
+[![Request Feature](https://img.shields.io/badge/Request-Feature-blue?style=for-the-badge&logo=github)](https://github.com/Patilritik/Lumen/issues)
 
-To learn more about React Native, take a look at the following resources:
+---
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+## 👨‍💻 Developer
+
+### Ritik Patil
+
+Software Engineer | Full Stack Developer | React Native Developer
+
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Patilritik)
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/ritik-patil/)
+
+---
+
+## ⭐ Support the Project
+
+If you find Lumen useful:
+
+- Star this repository.
+- Share the application with your friends.
+- Report bugs and suggest improvements.
+- Help make Lumen better.
+
+---
+
+<div align="center">
+
+### 💡 L U M E N
+
+**Your light. Your control. Anytime, anywhere.**
+
+Designed & Developed by Ritik Patil
+
+Copyright © 2026 Lumen
+
+</div>
